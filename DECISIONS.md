@@ -114,3 +114,15 @@ Rate limiting:
 | Built at startup when missing or out of date | A separate indexing job | One command to run | First start is slower |
 | Paper details stay in memory | Reading them from disk | Small at 10,000 papers | Grows with the data |
 | 10,000 papers from 2016; at most 100,000 vectors | 200,000 from 2018 | Quick to index; Qdrant stays under 1 GB | Less to find |
+
+## Phase 7: Cloud Run
+
+| Chosen | Rejected | Why | Cost |
+|---|---|---|---|
+| Java serves the built UI | Separate static hosting | One public address, no CORS | A UI change redeploys Java |
+| Python service private, called with an identity token | Public with a shared password | Nobody else can use the Gemini key | A little Google-specific code |
+| Sleep when idle, at most one instance each | An instance always on | Low cost; in-memory limits stay meaningful | Slow first request; little capacity |
+| Images built on the laptop | Cloud Build | Nothing extra to set up | Uploading images takes a while |
+
+To deploy: add LLM_API_KEY, QDRANT_CLOUD_URL and QDRANT_CLOUD_API_KEY to infra/.env, upload the
+vectors, then `PROJECT=<id> infra/deploy/deploy.sh`.

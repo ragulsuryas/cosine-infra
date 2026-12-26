@@ -1,0 +1,10 @@
+**
+!search-api/pom.xml
+!search-api/src
+!search-ui/package.json
+!search-ui/package-lock.json
+!search-ui/index.html
+!search-ui/vite.config.js
+!search-ui/src
+!search-ui/public
+!infra/data/arxiv-subset.jsonl
