@@ -1,4 +1,4 @@
-"""Picks the papers to search from the arXiv snapshot: make_subset.py <archive.zip> <out.jsonl>"""
+"""Picks the papers to search from the arXiv snapshot: make_subset.py <archive.zip> <out.jsonl> <how many>"""
 import hashlib
 import heapq
 import json
@@ -7,8 +7,7 @@ import zipfile
 from email.utils import parsedate_to_datetime
 
 CATEGORIES = {"cs.CL", "cs.LG", "cs.IR", "cs.AI"}
-FROM_YEAR = 2018
-LIMIT = 200_000
+FROM_YEAR = 2016
 
 
 def first_version_year(paper):
@@ -60,8 +59,8 @@ def read_snapshot(path):
 
 
 if __name__ == "__main__":
-    source, target = sys.argv[1:]
-    papers, matched = sample(read_snapshot(source), LIMIT)
+    source, target, limit = sys.argv[1:]
+    papers, matched = sample(read_snapshot(source), int(limit))
     with open(target, "w") as out:
         for paper in papers:
             out.write(json.dumps(paper) + "\n")

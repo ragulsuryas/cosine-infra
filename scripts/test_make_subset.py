@@ -14,7 +14,7 @@ class SubsetTest(unittest.TestCase):
         self.assertFalse(wanted(paper("cs.CV")))
 
     def test_uses_the_first_version_year(self):
-        self.assertFalse(wanted(paper(created="Sun, 31 Dec 2017 23:59:59 GMT")))
+        self.assertFalse(wanted(paper(created="Thu, 31 Dec 2015 23:59:59 GMT")))
 
     def test_sample_is_repeatable_whatever_the_input_order(self):
         papers = [paper(paper_id=str(i)) for i in range(20)]

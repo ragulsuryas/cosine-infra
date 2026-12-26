@@ -52,3 +52,65 @@ Not decided, not tested.
 | Any of the four categories | Primary category only | Includes cross-listed work | Some papers are mainly about other fields |
 | Year of the first version | `update_date` | An old paper revised recently is still old | None known |
 | 200,000 by smallest hash of the id | Newest 200,000; random without a seed | Repeatable, and covers every year | Drops more than half of the matching papers, including recent ones |
+
+## Phase 2: embedding service
+
+| Chosen | Rejected | Why | Cost |
+|---|---|---|---|
+| `bge-small-en-v1.5` (MIT), revision pinned | Larger bge models | Project spec; small and CPU friendly | Possibly lower quality than larger models |
+| Linux container with CPU-only PyTorch 2.16.0 | Native PyTorch 2.2.2 on the Intel Mac | Current versions, close to deployment | 2.36 GB image |
+| Separate, older pins for native Intel Mac use | No local install | The editor and local runs work | Two version sets; their vectors have not been compared |
+| Query instruction added to queries only | None; on both | The model authors' recommendation for retrieval | Callers must say which kind of text they send |
+| Unit-length vectors | Raw vectors | Dot product and cosine rank the same | None known |
+
+## Phase 2: indexing and semantic search
+
+| Chosen | Rejected | Why | Cost |
+|---|---|---|---|
+| Indexer asks Qdrant which papers it already has | Saving vectors to files first | Much simpler code | Deleting Qdrant's data means embedding again; changed text is not noticed |
+| `VectorStore` interface covering search only | Also covering writes | Only the Python indexer writes | Swapping the store also means changing the indexer |
+| Plain REST calls to Qdrant | Qdrant's Java client | No extra dependency | Request and response shapes are maintained by hand |
+| HTTP/1.1 client with timeouts, 503 on failure | Java's default HTTP client; failing over to keyword search | Predictable, and the caller knows which search ran | Semantic search stops if either service is down |
+
+## Phase 6: answers with citations (built before hybrid search)
+
+| Chosen | Rejected | Why | Cost |
+|---|---|---|---|
+| Gemini Flash-Lite, free tier | Claude API (paid); local model | No fee, light, nothing to run | Google may use free-tier data; limits can change |
+| Keyword search picks 5 abstracts | Semantic; hybrid | Covers all 200,000 papers. Revisit with hybrid | Misses papers that use other words |
+| Numbered sources; unknown numbers rejected | Trusting the model's citations | Cheap check against made-up citations | Cannot check that a paper supports the claim |
+| Limits: 300-character question, 5 sources, 50 a day | No caps | Protects the free quota | The daily count resets on restart and is shared by all users |
+
+Follow-up questions:
+
+| Chosen | Rejected | Why | Cost |
+|---|---|---|---|
+| Follow-ups reuse the papers of the first question | A new search per follow-up (tried: found unrelated papers) | Keeps the context; no extra quota | A new topic needs a new search |
+| The browser keeps the chat and sends the last 3 turns | Sessions stored on the server | Nothing to store | Lost on reload |
+
+## Phase 3: hybrid search
+
+| Chosen | Rejected | Why | Cost |
+|---|---|---|---|
+| Reciprocal rank fusion, K = 60 | Weighted sum of scores | BM25 and similarity scores are on different scales; nothing to tune | Ignores how far apart two scores are |
+| Top 100 from each search | Only the top 10 | A paper ranked low in one list can still rise | More work per query |
+| Error (503) when semantic search is down | Silently showing keyword results | The user should know what they are looking at | Hybrid is unavailable then |
+
+Rate limiting:
+
+| Chosen | Rejected | Why | Cost |
+|---|---|---|---|
+| Token bucket, written here | Bucket4j; fixed window | Small, allows bursts, easy to explain | Ours to maintain |
+| Per IP address: 60 searches and 5 questions a minute | API keys; accounts | No logins exist | People behind one address share a limit |
+| Buckets in memory | Redis | One server | Reset on restart; not shared between servers |
+| Use the connection address only | Trusting X-Forwarded-For | The header can be faked | Behind a proxy all users look like one; revisit at deployment |
+
+## Phase 5: index on disk
+
+| Chosen | Rejected | Why | Cost |
+|---|---|---|---|
+| JSON files: postings as lines, word positions and lengths loaded | Binary format; database | Readable and short to write | Larger and slower to parse than binary |
+| Positional file reads | Memory mapping | Less code; the OS still caches the file | A copy and a parse per query word |
+| Built at startup when missing or out of date | A separate indexing job | One command to run | First start is slower |
+| Paper details stay in memory | Reading them from disk | Small at 10,000 papers | Grows with the data |
+| 10,000 papers from 2016; at most 100,000 vectors | 200,000 from 2018 | Quick to index; Qdrant stays under 1 GB | Less to find |
